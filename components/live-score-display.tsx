@@ -1,21 +1,15 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
+import { useMutation } from "convex/react";
+import { api } from "@/convex/_generated/api";
 import { readHighScores, type HighScoreEntry } from "@/lib/wasm-bridge";
-import { submitScore, getTopScores } from "@/lib/score-store";
-import { notifyScoreUpdate } from "@/components/leaderboard-panel";
 
 export function LiveScoreDisplay() {
     const [wasmHighScores, setWasmHighScores] = useState<HighScoreEntry[]>([]);
     const syncedScoresRef = useRef<Set<string>>(new Set());
 
-    // Pre-fill synced set with existing localStorage scores to avoid duplicates
-    useEffect(() => {
-        const allScores = getTopScores(100);
-        for (const s of allScores) {
-            syncedScoresRef.current.add(`${s.playerName}:${s.score}`);
-        }
-    }, []);
+    const submitScore = useMutation(api.scores.submitScore);
 
     // Poll WASM memory for high score table (static memory — reliable)
     useEffect(() => {
@@ -25,19 +19,21 @@ export function LiveScoreDisplay() {
                 setWasmHighScores(wasmScores);
             }
 
-            // Auto-sync new high scores to localStorage
+            // Auto-sync new high scores to Convex
             for (const entry of wasmScores) {
                 const key = `${entry.name}:${entry.score}`;
                 if (!syncedScoresRef.current.has(key)) {
                     syncedScoresRef.current.add(key);
-                    submitScore(entry.name, entry.score);
-                    notifyScoreUpdate();
+                    submitScore({
+                        playerName: entry.name,
+                        score: entry.score,
+                    });
                 }
             }
         }, 1000);
 
         return () => clearInterval(interval);
-    }, []);
+    }, [submitScore]);
 
     if (wasmHighScores.length === 0) return null;
 

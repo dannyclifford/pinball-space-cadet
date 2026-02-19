@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { submitScore } from "@/lib/score-store";
-import { notifyScoreUpdate } from "@/components/leaderboard-panel";
+import { useMutation } from "convex/react";
+import { api } from "@/convex/_generated/api";
 import {
     Dialog,
     DialogContent,
@@ -19,7 +19,9 @@ export function ScoreSubmitDialog() {
     const [playerName, setPlayerName] = useState("");
     const [score, setScore] = useState("");
 
-    const handleSubmit = (e: React.FormEvent) => {
+    const submitScore = useMutation(api.scores.submitScore);
+
+    const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!playerName.trim() || !score) return;
 
@@ -29,11 +31,17 @@ export function ScoreSubmitDialog() {
             return;
         }
 
-        submitScore(playerName.trim(), scoreNum);
-        notifyScoreUpdate();
-        toast.success("Score submitted! 🎉");
-        setOpen(false);
-        setScore("");
+        try {
+            await submitScore({
+                playerName: playerName.trim(),
+                score: scoreNum,
+            });
+            toast.success("Score submitted! 🎉");
+            setOpen(false);
+            setScore("");
+        } catch {
+            toast.error("Failed to submit score. Try again.");
+        }
     };
 
     return (

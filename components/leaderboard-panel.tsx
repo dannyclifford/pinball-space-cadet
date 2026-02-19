@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import { getTopScores, getRecentScores, type Score } from "@/lib/score-store";
+import { useQuery } from "convex/react";
+import { api } from "@/convex/_generated/api";
 import {
     Table,
     TableBody,
@@ -27,7 +27,15 @@ function formatScore(score: number): string {
     return score.toLocaleString();
 }
 
-function ScoreTable({ scores }: { scores: Score[] }) {
+interface ConvexScore {
+    _id: string;
+    playerName: string;
+    score: number;
+    rank?: string;
+    playedAt: number;
+}
+
+function ScoreTable({ scores }: { scores: ConvexScore[] }) {
     if (scores.length === 0) {
         return (
             <div className="flex items-center justify-center py-8">
@@ -57,7 +65,7 @@ function ScoreTable({ scores }: { scores: Score[] }) {
             <TableBody>
                 {scores.map((score, index) => (
                     <TableRow
-                        key={score.id}
+                        key={score._id}
                         className="border-white/5 hover:bg-white/5 transition-colors"
                     >
                         <TableCell className="text-gray-500 text-xs font-mono">
@@ -82,28 +90,9 @@ function ScoreTable({ scores }: { scores: Score[] }) {
     );
 }
 
-// Global event for score updates
-const SCORE_UPDATE_EVENT = "pinball-score-update";
-
-export function notifyScoreUpdate() {
-    window.dispatchEvent(new Event(SCORE_UPDATE_EVENT));
-}
-
 export function LeaderboardPanel() {
-    const [topScores, setTopScores] = useState<Score[]>([]);
-    const [recentScores, setRecentScores] = useState<Score[]>([]);
-
-    const refresh = useCallback(() => {
-        setTopScores(getTopScores(10));
-        setRecentScores(getRecentScores());
-    }, []);
-
-    useEffect(() => {
-        refresh();
-        // Listen for score updates from the submit dialog
-        window.addEventListener(SCORE_UPDATE_EVENT, refresh);
-        return () => window.removeEventListener(SCORE_UPDATE_EVENT, refresh);
-    }, [refresh]);
+    const topScores = useQuery(api.scores.getTopScores, { limit: 10 });
+    const recentScores = useQuery(api.scores.getRecentScores, {});
 
     return (
         <div className="w-full">
@@ -131,10 +120,10 @@ export function LeaderboardPanel() {
                     </TabsTrigger>
                 </TabsList>
                 <TabsContent value="top" className="mt-3">
-                    <ScoreTable scores={topScores} />
+                    <ScoreTable scores={topScores ?? []} />
                 </TabsContent>
                 <TabsContent value="recent" className="mt-3">
-                    <ScoreTable scores={recentScores} />
+                    <ScoreTable scores={recentScores ?? []} />
                 </TabsContent>
             </Tabs>
         </div>
